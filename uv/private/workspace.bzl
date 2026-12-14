@@ -1,6 +1,5 @@
 """uv_py_workspace rule and macro."""
 
-load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//uv/private:providers.bzl", "UvBuildEnvInfo", "UvPyManifestInfo", "UvPyPackageInfo", "UvPyWheelInfo")
 load("//uv/private:uv_env.bzl", "with_uv_env_defaults")
@@ -267,11 +266,6 @@ def _run_workspace_tool(ctx, info, config_file, verb, outputs, env, env_provider
     )
 
 def _uv_py_workspace_rule_impl(ctx):
-    for c in ctx.attr._host_constraints:
-        if not ctx.target_platform_has_constraint(c[platform_common.ConstraintValueInfo]):
-            fail("Workspace cannot be built if the target platform doesn't match the host since it runs `uv sync` locally and produces host-platform artifacts. " +
-                 "Use `.bundle` target, uv_py_lock or uv_py_export instead.")
-
     info = ctx.attr.manifest[UvPyManifestInfo]
 
     # Marker file whose first line is the abs path to the venv dir (read by uv_py_entrypoint).
@@ -300,10 +294,6 @@ _uv_py_workspace_rule = rule(
     implementation = _uv_py_workspace_rule_impl,
     attrs = {
         "manifest": attr.label(mandatory = True, providers = [UvPyManifestInfo]),
-        "_host_constraints": attr.label_list(
-            default = HOST_CONSTRAINTS,
-            providers = [platform_common.ConstraintValueInfo],
-        ),
     } | _ENV_ATTRS | _TOOL_ATTRS,
 )
 
@@ -445,13 +435,18 @@ def uv_py_workspace(
         extra_pyproject_content = extra_pyproject_content,
     )
 
+    host_compatible_with = target_compatible_with + select({
+        Label("//uv/private:host"): [],
+        "//conditions:default": [Label("@platforms//:incompatible")],
+    })
+
     _uv_py_workspace_rule(
         name = name,
         manifest = ":" + name + ".manifest",
         env = env,
         inherit_host_env = inherit_host_env,
         build_env_deps = build_env_deps,
-        target_compatible_with = target_compatible_with,
+        target_compatible_with = host_compatible_with,
         visibility = visibility,
     )
     sh_binary(
@@ -459,7 +454,7 @@ def uv_py_workspace(
         srcs = [Label("@rules_uv_bare//uv/private:venv_run.sh")],
         args = ["$(rootpath " + name + ")"],
         data = [name],
-        target_compatible_with = target_compatible_with,
+        target_compatible_with = host_compatible_with,
         visibility = visibility,
     )
     sh_binary(
@@ -467,7 +462,7 @@ def uv_py_workspace(
         srcs = [Label("@rules_uv_bare//uv/private:venv_activate.sh")],
         args = ["$(rootpath " + name + ")"],
         data = [name],
-        target_compatible_with = target_compatible_with,
+        target_compatible_with = host_compatible_with,
         visibility = visibility,
     )
     _uv_py_workspace_bundle_rule(
