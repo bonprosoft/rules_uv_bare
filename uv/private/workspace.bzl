@@ -435,7 +435,7 @@ def uv_py_workspace(
         extra_pyproject_content = extra_pyproject_content,
     )
 
-    host_compatible_with = target_compatible_with + select({
+    host_compatible_with = select({
         Label("//uv/private:host"): [],
         "//conditions:default": [Label("@platforms//:incompatible")],
     })
