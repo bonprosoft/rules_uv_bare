@@ -1,4 +1,11 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
+
+config_setting(
+    name = "host",
+    constraint_values = HOST_CONSTRAINTS,
+    visibility = ["//visibility:private"],
+)
 
 exports_files(
     [
@@ -92,7 +99,6 @@ bzl_library(
     deps = [
         ":providers",
         ":uv_env",
-        "@platforms//host:constraints_lib",
         "@rules_shell//shell:rules_bzl",
     ],
 )
