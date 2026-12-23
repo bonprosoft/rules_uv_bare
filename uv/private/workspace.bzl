@@ -393,6 +393,7 @@ def uv_py_workspace(
             ``requires-python``) for resolution scope. Set explicitly (e.g.
             ``">=3.10"``) when you need a specific range.
         dependency_groups: dict of group name to dep list (e.g. ``{"test": ["pytest>=8.0"]}``).
+            All of these groups are installed. The groups of the members are not.
         extra_pyproject_content: additional TOML content appended verbatim to
             the generated pyproject.toml.
         env: dict of environment variable name to value, forwarded to
