@@ -303,6 +303,12 @@ def _relock_unfrozen_wheels(
     subprocess.check_call(uv_lock_cmd)
 
 
+def _group_args(manifest: Manifest) -> list[str]:
+    # With `--all-groups`, uv also checks the conflicts between the groups of
+    # each member, although it does not install these groups.
+    return [f"--group={name}" for name in manifest["dependency_groups"]]
+
+
 def cmd_build(manifest: Manifest, config: BuildConfig) -> None:
     uv_path = config["uv_path"]
     lock_path = pathlib.Path(manifest["lock_path"]).resolve()
@@ -315,7 +321,8 @@ def cmd_build(manifest: Manifest, config: BuildConfig) -> None:
 
     _relock_unfrozen_wheels(wdir, manifest, wheel_entries, uv_path, python_path)
 
-    uv_cmd = [uv_path, "sync", "--frozen", "--all-groups", "--project", str(wdir)]
+    uv_cmd = [uv_path, "sync", "--frozen", "--project", str(wdir)]
+    uv_cmd += _group_args(manifest)
     uv_cmd += ["--python", python_path]
     subprocess.check_call(uv_cmd)
 
@@ -793,7 +800,7 @@ def cmd_bundle(manifest: Manifest, config: BundleConfig) -> None:
             "sync",
             "--frozen",
             "--no-editable",
-            "--all-groups",
+            *_group_args(manifest),
             # WARNING: Use `python3` rather than `python`.
             # See comments at `_prime_uv_interpreter_cache`.
             "--python",
