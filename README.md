@@ -4,7 +4,10 @@ Bazel rules for Python projects using [uv](https://docs.astral.sh/uv/) as the pa
 Keep your Python packaging in the Python ecosystem (`pyproject.toml` + uv) and bridge it into Bazel with minimal effort.
 The rules also map naturally to uv's workspace feature, enabling fast, incremental installs.
 
-This approach trades away some of Bazel’s core strengths — hermetic/sandboxed builds, remote execution, and fine-grained `deps` tracking — but in return lets the project integrate seamlessly with the standard Python ecosystem.
+Bazel can sandbox wheel and bundle builds locally. Both may still download
+Python or packages and use uv's cache. Remote execution and remote caching
+are disabled for these actions. Editable workspaces and their tests run locally
+without sandboxing.
 
 ## Why rules\_uv\_bare?
 

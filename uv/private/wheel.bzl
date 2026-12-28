@@ -43,7 +43,7 @@ def _uv_py_wheel_impl(ctx):
         ),
         tools = [ctx.executable._uv],
         env = with_uv_env_defaults({}),
-        execution_requirements = {"local": "1"},
+        execution_requirements = {"no-remote": "1"},
     )
     return [DefaultInfo(files = depset([wheel_dir]))]
 
