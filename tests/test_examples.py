@@ -29,7 +29,9 @@ def run(cwd, *args):
 def test_example(name, tmp_path):
     project = EXAMPLES / name
     assert EXPECTED[name] in run(project, "bazel", "run", "//:run")
-    run(project, "bazel", "test", "--test_output=errors", "//:test")
+    # The native example runs its tests against the bundle.
+    strategy = ["--strategy=TestRunner=sandboxed"] if name == "native" else []
+    run(project, "bazel", "test", "--test_output=errors", *strategy, "//:test")
     assert EXPECTED[name] in run(project, "bazel", "run", "//:run.bundle")
     if name == "basic":
         assert run(project, "bazel", "run", "//:run2") == "10 + 20 = 30"

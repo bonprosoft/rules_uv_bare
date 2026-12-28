@@ -5,3 +5,9 @@ uv_py_package(
     data = ["app/py.typed"],
     deps = ["//native_lib"],
 )
+
+filegroup(
+    name = "tests",
+    srcs = glob(["tests/**/*.py"]),
+    visibility = ["//:__pkg__"],
+)

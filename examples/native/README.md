@@ -11,6 +11,9 @@ Demonstrates two ways of working with native code in a uv workspace:
    (`tool.uv.no-binary-package`), with the Bazel CC toolchain forwarded to
    `uv sync` through `uv_cc_env` + `build_env_deps`.
 
+The test target uses `:ws.bundle` and declares the test sources in `data`.
+Bazel can run pytest in a local sandbox using the installed native extensions.
+
 ## Usage
 
 ```sh

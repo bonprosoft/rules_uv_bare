@@ -341,6 +341,8 @@ uv_py_test(<a href="#uv_py_test-name">name</a>, <a href="#uv_py_test-workspace">
 
 Runs a command in the workspace venv as a test.
 
+Tests using an editable workspace run locally without sandboxing.
+Use the workspace's ``.bundle`` target to allow local sandboxing.
 See ``uv_py_entrypoint`` for details on ``cmd`` and ``rlocation`` support.
 
 ```bzl
