@@ -25,6 +25,8 @@ def _uv_py_wheel_impl(ctx):
     ctx.actions.write(output = config_file, content = json.encode(config))
 
     ctx.actions.run(
+        mnemonic = "UvBuildWheel",
+        progress_message = "Building Python wheel %{label}",
         executable = ctx.executable._uv,
         arguments = [
             "run",

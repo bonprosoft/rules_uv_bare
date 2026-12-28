@@ -102,13 +102,17 @@ def test_incremental(copy_project, tmp_path):
     run(project, "bazel", "run", "//:ws.export", "--", exported)
     assert run(exported, "uv", "run", "--frozen", "app") == "2 + 3 = 5"
 
+    log = tmp_path / "actions.json"
+
     def app():
-        return run(project, "bazel", "run", "//:run.bundle")
+        return run(
+            project, "bazel", "run", f"--execution_log_json_file={log}", "//:run.bundle"
+        )
 
     assert app() == "2 + 3 = 5"
-    log = tmp_path / "actions.json"
-    run(project, "bazel", "build", f"--execution_log_json_file={log}", "//:ws.bundle")
-    assert "workspace_tool.py" not in log.read_text()
+    assert "UvBundle" in log.read_text()
+    assert app() == "2 + 3 = 5"
+    assert "UvBundle" not in log.read_text()
     (project / "lib/lib/__init__.py").write_text("def add(a, b): return a * b\n")
     assert app() == "2 + 3 = 6"
     (project / "app/app/data/config.json").write_text('{"a": 4, "b": 5}')
