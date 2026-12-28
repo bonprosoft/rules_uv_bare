@@ -11,14 +11,17 @@ import json
 import os
 import pathlib
 import subprocess
+import tempfile
 from typing import TypedDict
+
+from package_inputs import stage_package
 
 # Bazel sets UV_CACHE_DIR via uv_env.bzl. This is the fallback for direct invocation.
 _DEFAULT_UV_CACHE_DIR = "/tmp/bazel-uv-cache"
 
 
 class WheelConfig(TypedDict):
-    pyproject_path: str
+    files: dict[str, str]
     output_dir: str
     uv_path: str
     host_python: str
@@ -42,8 +45,6 @@ def main() -> None:
     with args.config.open("r") as f:
         config: WheelConfig = json.load(f)
 
-    pyproject_path = pathlib.Path(config["pyproject_path"]).resolve()
-    pkg_dir = str(pyproject_path.parent)
     output_dir = config["output_dir"]
     uv_path = config["uv_path"]
     host_python = config.get("host_python", "")
@@ -59,9 +60,9 @@ def main() -> None:
     cmd = [uv_path, "build", "--wheel"]
     if python_path:
         cmd += ["--python", python_path]
-    cmd += ["--out-dir", output_dir, pkg_dir]
-
-    subprocess.run(cmd, check=True)
+    with tempfile.TemporaryDirectory() as pkg_dir:
+        stage_package(pathlib.Path(pkg_dir), config["files"])
+        subprocess.run([*cmd, "--out-dir", output_dir, pkg_dir], check=True)
 
 
 if __name__ == "__main__":

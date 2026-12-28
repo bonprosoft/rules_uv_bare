@@ -4,6 +4,7 @@ import os
 import platform
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -131,13 +132,16 @@ uv_py_workspace(wheels = [":patched"],""",
     assert "patched" in run(project, "bazel", "run", "//:run.bundle").splitlines()
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="uv sees the whole source directory"
-)
-def test_undeclared_input(copy_project):
+def test_package_inputs(copy_project):
     project = copy_project("basic")
-    # Only app/data/** and app/py.typed are declared as non-Python data.
-    (project / "app/app/undeclared.json").write_text("{}")
-    run(project, "bazel", "build", "//:ws.bundle")
-    bundle = project / "bazel-bin/ws.bundle_dir"
-    assert not list(bundle.rglob("undeclared.json"))
+    (project / "lib/lib/undeclared.json").write_text("{}")
+    run(project, "bazel", "build", "//:ws.bundle", "//lib:wheel")
+
+    out = project / "bazel-bin"
+    (site,) = (out / "ws.bundle_dir/lib").glob("python*/site-packages")
+    (wheel,) = (out / "lib/wheel_whl").glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        for name in ["lib/__init__.py", "lib/py.typed"]:
+            assert archive.read(name) == (site / name).read_bytes()
+        assert "lib/undeclared.json" not in archive.namelist()
+    assert not (site / "lib/undeclared.json").exists()

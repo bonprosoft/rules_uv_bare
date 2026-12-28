@@ -13,6 +13,7 @@ exports_files(
         "venv_activate.sh",
         "venv_entrypoint.sh.tpl",
         "bundle_copy.sh",
+        "package_inputs.py",
         "workspace_tool.py",
         "wheel_tool.py",
     ],
@@ -70,6 +71,7 @@ bzl_library(
     srcs = ["wheel.bzl"],
     visibility = ["//uv:__pkg__"],
     deps = [
+        ":paths",
         ":providers",
         ":uv_env",
     ],
@@ -97,6 +99,7 @@ bzl_library(
     srcs = ["workspace.bzl"],
     visibility = ["//uv:__pkg__"],
     deps = [
+        ":paths",
         ":providers",
         ":uv_env",
         "@rules_shell//shell:rules_bzl",

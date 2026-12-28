@@ -1,6 +1,7 @@
 """uv_py_workspace rule and macro."""
 
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//uv/private:paths.bzl", "package_inputs")
 load("//uv/private:providers.bzl", "UvBuildEnvInfo", "UvPyManifestInfo", "UvPyPackageInfo", "UvPyWheelInfo")
 load("//uv/private:uv_env.bzl", "with_uv_env_defaults")
 
@@ -164,6 +165,7 @@ def _uv_py_manifest_impl(ctx):
         DefaultInfo(files = depset([manifest_file])),
         UvPyManifestInfo(
             manifest_file = manifest_file,
+            packages = packages,
             lock_file = ctx.file.lock,
             wheel_inputs = wheel_inputs,
             pyproject_inputs = [pkg.pyproject for pkg in packages],
@@ -232,6 +234,10 @@ _TOOL_ATTRS = {
         default = Label("@rules_uv_bare//uv/private:workspace_tool.py"),
         allow_single_file = [".py"],
     ),
+    "_package_inputs": attr.label(
+        default = Label("//uv/private:package_inputs.py"),
+        allow_single_file = True,
+    ),
     "_uv": attr.label(
         default = Label("@multitool//tools/uv"),
         executable = True,
@@ -240,8 +246,9 @@ _TOOL_ATTRS = {
 }
 
 def _run_workspace_tool(ctx, info, config_file, verb, outputs, env, env_provider_files):
+    staging_inputs = [ctx.file._package_inputs] if verb == "bundle" else []
     all_inputs = depset(
-        direct = info.pyproject_inputs + [info.lock_file, info.manifest_file, config_file, ctx.file._workspace_tool_py] + info.wheel_inputs,
+        direct = info.pyproject_inputs + [info.lock_file, info.manifest_file, config_file, ctx.file._workspace_tool_py] + info.wheel_inputs + staging_inputs,
         transitive = [info.src_files, info.data_files] + env_provider_files,
     )
     ctx.actions.run(
@@ -306,6 +313,7 @@ def _uv_py_workspace_bundle_rule_impl(ctx):
 
     bundle_config = {
         "bundle_dir_path": bundle_dir.path,
+        "package_files": {pkg.dist_name: package_inputs(pkg) for pkg in info.packages},
         "uv_path": ctx.executable._uv.path,
         "bundle_target_platform": ctx.attr.bundle_target_platform,
         "manylinux": ctx.attr.bundle_manylinux,

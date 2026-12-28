@@ -15,8 +15,8 @@ uv run --project tests --locked --python 3.12 pytest -v tests -k incremental
 The suite runs the dev command, Bazel tests and bundled command for each
 example, then moves and runs the deployment. The basic example needs Python
 3.12 on PATH because it omits the interpreter. Tests that change files use
-temporary copies. The undeclared input test is a strict expected failure.
-Remove its xfail marker when the bundle excludes undeclared files.
+temporary copies. The package input test checks both the wheel and installed
+bundle for declared files and excludes an undeclared file.
 
 Builds reuse Bazel and uv caches. `make -C examples clean` clears only the
 examples' Bazel outputs. CI starts with fresh runners. Set `CROSS_ARTIFACTS`

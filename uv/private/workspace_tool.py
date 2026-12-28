@@ -64,6 +64,7 @@ class RunfilesConfig(TypedDict):
 
 class BundleConfig(TypedDict):
     bundle_dir_path: str
+    package_files: dict[str, dict[str, str]]
     uv_path: str
     bundle_target_platform: str
     manylinux: str
@@ -239,8 +240,17 @@ def _setup_workspace_dir(
     manifest: Manifest,
     runfiles_dir: str | None = None,
     copy_wheel: bool = False,
+    package_files: dict[str, dict[str, str]] | None = None,
 ) -> dict[str, list[_WheelFileEntry]]:
-    _create_package_symlinks(wdir, manifest["packages"], runfiles_dir=runfiles_dir)
+    if package_files is not None:
+        from package_inputs import stage_package
+
+        for name, files in package_files.items():
+            if not name or name in (".", "..") or "/" in name:
+                raise ValueError(f"Invalid package name: {name!r}")
+            stage_package(wdir / ".source" / name, files)
+    else:
+        _create_package_symlinks(wdir, manifest["packages"], runfiles_dir=runfiles_dir)
     wheel_entries = _setup_wheels(
         wdir,
         manifest["wheels"],
@@ -761,7 +771,9 @@ def cmd_bundle(manifest: Manifest, config: BundleConfig) -> None:
 
     with tempfile.TemporaryDirectory() as tmpdir:
         wdir = pathlib.Path(tmpdir)
-        wheel_entries = _setup_workspace_dir(wdir, manifest)
+        wheel_entries = _setup_workspace_dir(
+            wdir, manifest, package_files=config["package_files"]
+        )
         shutil.copy2(str(lock_path), str(wdir / "uv.lock"))
 
         if bundle_interpreter:

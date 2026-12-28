@@ -1,5 +1,6 @@
 """uv_py_wheel rule and macro."""
 
+load("//uv/private:paths.bzl", "package_inputs")
 load("//uv/private:providers.bzl", "UvPyManifestInfo", "UvPyPackageInfo")
 load("//uv/private:uv_env.bzl", "with_uv_env_defaults")
 
@@ -15,7 +16,7 @@ def _uv_py_wheel_impl(ctx):
         extra_inputs = [manifest_info.manifest_file]
 
     config = {
-        "pyproject_path": pkg_info.pyproject.path,
+        "files": package_inputs(pkg_info),
         "output_dir": wheel_dir.path,
         "uv_path": ctx.executable._uv.path,
         "host_python": host_python,
@@ -35,7 +36,7 @@ def _uv_py_wheel_impl(ctx):
         ],
         outputs = [wheel_dir],
         inputs = depset(
-            direct = [pkg_info.pyproject, config_file, ctx.file._wheel_tool_py] + extra_inputs,
+            direct = [pkg_info.pyproject, config_file, ctx.file._wheel_tool_py, ctx.file._package_inputs] + extra_inputs,
             transitive = [pkg_info.srcs, pkg_info.data],
         ),
         tools = [ctx.executable._uv],
@@ -52,6 +53,10 @@ _uv_py_wheel_rule = rule(
         "_wheel_tool_py": attr.label(
             default = Label("@rules_uv_bare//uv/private:wheel_tool.py"),
             allow_single_file = [".py"],
+        ),
+        "_package_inputs": attr.label(
+            default = Label("//uv/private:package_inputs.py"),
+            allow_single_file = True,
         ),
         "_uv": attr.label(
             default = Label("@multitool//tools/uv"),
