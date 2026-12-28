@@ -236,6 +236,8 @@ def _run_workspace_tool(ctx, info, config_file, verb, outputs, env, env_provider
         transitive = [info.src_files, info.data_files] + env_provider_files,
     )
     ctx.actions.run(
+        mnemonic = "UvBundle" if verb == "bundle" else "UvSync",
+        progress_message = "Bundling uv workspace %{label}" if verb == "bundle" else "Syncing uv workspace %{label}",
         executable = ctx.executable._uv,
         arguments = [
             "run",
