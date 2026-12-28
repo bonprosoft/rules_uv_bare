@@ -32,13 +32,13 @@ def _uv_py_venv_impl(ctx):
         is_executable = True,
     )
 
-    # Collect runfiles from workspace, data, and the bash runfiles library.
-    runfiles = ctx.runfiles()
-    runfiles = runfiles.merge(ctx.attr.workspace[DefaultInfo].default_runfiles)
-    runfiles = runfiles.merge(ctx.attr._runfiles_lib[DefaultInfo].default_runfiles)
-    for d in ctx.attr.data:
-        runfiles = runfiles.merge(d[DefaultInfo].default_runfiles)
-        runfiles = runfiles.merge(ctx.runfiles(transitive_files = d[DefaultInfo].files))
+    # Data targets contribute both their outputs and their own runfiles.
+    data_files = depset(transitive = [d[DefaultInfo].files for d in ctx.attr.data])
+    deps = [ctx.attr.workspace, ctx.attr._runfiles_lib] + ctx.attr.data
+    runfiles = ctx.runfiles(transitive_files = data_files).merge_all([
+        dep[DefaultInfo].default_runfiles
+        for dep in deps
+    ])
 
     return [DefaultInfo(executable = script, runfiles = runfiles)]
 
