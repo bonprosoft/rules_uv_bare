@@ -590,6 +590,15 @@ run() {{
     py_resolved="$(resolve "$py")"
     python_home="$(dirname "$(dirname "$py_resolved")")"
     export PYTHONHOME="$python_home"
+
+    if [[ "$OSTYPE" == darwin* ]]; then
+        # The macOS framework launcher replaces argv[0] and __PYVENV_LAUNCHER__
+        # with its own path. Start the interpreter directly so CPython finds
+        # this bundle's pyvenv.cfg. CPython clears the variable on startup.
+        local framework_python="$python_home/Resources/Python.app/Contents/MacOS/Python"
+        if [ -x "$framework_python" ]; then py="$framework_python"; fi
+        export __PYVENV_LAUNCHER__="$self"
+    fi
     exec -a "$self" "$py" "$@"
 }}
 
