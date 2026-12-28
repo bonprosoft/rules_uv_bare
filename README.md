@@ -121,6 +121,11 @@ load("@rules_uv_bare//uv:defs.bzl", "uv_py_package")
 uv_py_package(name = "my_package")
 ```
 
+Bundle and wheel builds use only the declared package inputs. Python files are
+included by default. List other files needed by the build backend in `data`,
+such as `data = ["README.md", "my_package/py.typed"]`. Paths must be under
+the directory containing the package's `pyproject.toml`.
+
 ### 3. Create a workspace
 
 A workspace groups packages together and manages their shared virtualenv:

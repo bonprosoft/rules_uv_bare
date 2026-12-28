@@ -40,6 +40,7 @@ UvPyManifestInfo = provider(
         "pyproject_inputs": "List of pyproject.toml File objects",
         "src_files": "Depset of source files",
         "data_files": "Depset of data files",
+        "packages": "Resolved workspace packages with their declared inputs",
         "member_files": "Depset of all package files (pyproject + srcs + data) for direct and transitive members",
         "host_python": "uv python key for the host interpreter",
     },

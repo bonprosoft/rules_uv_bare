@@ -282,8 +282,10 @@ uv_py_package(<a href="#uv_py_package-name">name</a>, <a href="#uv_py_package-py
 
 Declares a Python package by a pyproject.toml.
 
-Note that ``srcs`` and ``data`` are used only for triggering a build.
-The actual build is done by ``uv`` outside of the Bazel sandbox, and these attributes are completely ignored.
+Bundle and wheel builds stage only ``pyproject``, ``srcs`` and ``data``.
+Declare all build inputs under the directory containing ``pyproject.toml``,
+including files referenced by the build backend such as README files.
+Editable installs, lock and export still use the package directory directly.
 
 **Example**
 
