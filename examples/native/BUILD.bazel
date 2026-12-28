@@ -38,7 +38,8 @@ uv_py_test(
         "pytest",
         "app/tests/",
     ],
-    workspace = ":ws",
+    data = ["//app:tests"],
+    workspace = ":ws.bundle",
 )
 
 uv_py_deploy(

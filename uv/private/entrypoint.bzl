@@ -59,8 +59,14 @@ _uv_py_entrypoint_rule = rule(
     attrs = _COMMON_ATTRS,
 )
 
+def _uv_py_test_impl(ctx):
+    # Editable workspaces reference paths outside the test runfiles.
+    workspace = ctx.attr.workspace[UvPyWorkspaceInfo]
+    requirements = {"no-remote": "1"} if workspace.marker == None else {"local": "1"}
+    return _uv_py_venv_impl(ctx) + [testing.ExecutionInfo(requirements = requirements)]
+
 _uv_py_entrypoint_test = rule(
-    implementation = _uv_py_venv_impl,
+    implementation = _uv_py_test_impl,
     test = True,
     attrs = _COMMON_ATTRS,
 )
@@ -100,6 +106,8 @@ def uv_py_entrypoint(name, workspace, cmd, **kwargs):
 def uv_py_test(name, workspace, cmd, **kwargs):
     """Runs a command in the workspace venv as a test.
 
+    Tests using an editable workspace run locally without sandboxing.
+    Use the workspace's ``.bundle`` target to allow local sandboxing.
     See ``uv_py_entrypoint`` for details on ``cmd`` and ``rlocation`` support.
 
     ```bzl
@@ -118,5 +126,4 @@ def uv_py_test(name, workspace, cmd, **kwargs):
             Supports ``$(rlocation REPO/path)`` for referencing runfiles.
         **kwargs: additional arguments forwarded to the underlying rule.
     """
-    tags = kwargs.pop("tags", []) + ["local"]
-    _uv_py_entrypoint_test(name = name, workspace = workspace, cmd = cmd, tags = tags, **kwargs)
+    _uv_py_entrypoint_test(name = name, workspace = workspace, cmd = cmd, **kwargs)
