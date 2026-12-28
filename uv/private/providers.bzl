@@ -14,7 +14,7 @@ UvPyPackageInfo = provider(
         "srcs": "Depset of source files",
         "data": "Depset of data files",
         "transitive_packages": "List of structs(**UvPyPackageInfo) including self",
-        "transitive_wheels": "List of structs(**UvPyWheelInfo) including self",
+        "transitive_wheels": "Direct and transitive UvPyWheelInfo dependencies",
     },
 )
 
@@ -24,7 +24,6 @@ UvPyWheelInfo = provider(
         "label": "Stringified Bazel label",
         "wheel": ".whl File",
         "dist_name": "Python distribution name (PyPI/dist name)",
-        "frozen": "If False, the wheel hash is re-resolved into uv.lock each build",
     },
 )
 

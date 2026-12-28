@@ -51,6 +51,5 @@ py_wheel(
 uv_py_import_wheel(
     name = "native_lib",
     src = ":wheel",
-    frozen = False,
     visibility = ["//visibility:public"],
 )

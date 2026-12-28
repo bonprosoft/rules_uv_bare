@@ -15,7 +15,6 @@ def _uv_py_import_wheel_impl(ctx):
             label = str(ctx.label),
             wheel = whl,
             dist_name = normalize_dist_name(pkg_name),
-            frozen = ctx.attr.frozen,
         ),
         DefaultInfo(files = depset([whl])),
     ]
@@ -25,6 +24,7 @@ uv_py_import_wheel = rule(
 
 The wheel is registered as a ``[tool.uv.sources]`` in the generated pyproject.toml.
 Use ``wheel_deps`` on ``uv_py_package`` or ``wheels`` on ``uv_py_workspace`` to include it.
+The workspace's ``lock_policy`` controls how builds handle changed wheels.
 
 **Example**
 
@@ -47,12 +47,6 @@ uv_py_import_wheel(
             doc = "Python distribution name override (i.e. ``[project].name``). " +
                   "Inferred from the wheel filename if not set. " +
                   "Names are lowercased and runs of hyphens, underscores or periods become one hyphen.",
-        ),
-        "frozen": attr.bool(
-            default = True,
-            doc = "If True (default), trust the wheel's hash in uv.lock. " +
-                  "Set False for wheels that Bazel rebuilds (whose contents change " +
-                  "between builds); the hash is then re-resolved into uv.lock.",
         ),
     },
 )

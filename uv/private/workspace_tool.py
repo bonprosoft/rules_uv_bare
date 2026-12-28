@@ -35,7 +35,6 @@ class WheelVariant(TypedDict):
 
 class WheelEntry(TypedDict):
     name: str
-    frozen: bool
     variants: list[WheelVariant]
 
 
@@ -43,6 +42,7 @@ class Manifest(TypedDict):
     project_name: str
     host_python: str
     requires_python: str
+    lock_policy: str
     lock_path: str
     lock_short_path: str
     packages: list[PackageEntry]
@@ -271,45 +271,46 @@ def _setup_workspace_dir(
     return wheel_entries
 
 
-def _relock_unfrozen_wheels(
+def _prepare_sync_lock(
     wdir: pathlib.Path,
-    manifest: Manifest,
+    lock_policy: str,
     wheel_entries: dict[str, list[_WheelFileEntry]],
     uv_path: str,
     python_path: str,
-) -> None:
-    # Unfrozen wheels (``uv_py_import_wheel(frozen = False, ...)``) are rebuilt by Bazel,
-    # so their content hash can change. Otherwise, ``uv sync --frozen`` would reject the mismatch.
-    unfrozen_names: list[str] = []
+) -> str:
+    if lock_policy == "strict":
+        return "--locked"
+
+    if not wheel_entries:
+        return "--frozen"
+
+    # A local wheel can change without a version bump.
+    changed_names: list[str] = []
     lock_text = (wdir / "uv.lock").read_text()
-    for w in manifest["wheels"]:
-        if w["frozen"]:
-            continue
-        name = w["name"]
-        if name not in wheel_entries:
-            continue
-        for variant in wheel_entries[name]:
+    for name, variants in wheel_entries.items():
+        for variant in variants:
             current_hash = hashlib.sha256(
                 (wdir / ".wheels" / variant["filename"]).read_bytes()
             ).hexdigest()
             if f"sha256:{current_hash}" not in lock_text:
-                unfrozen_names.append(name)
+                changed_names.append(name)
                 break
 
-    if not unfrozen_names:
-        return
+    if not changed_names:
+        return "--frozen"
 
     print(
-        f"WARNING: lock file is out of date for: {', '.join(unfrozen_names)}. "
+        f"WARNING: lock file is out of date for: {', '.join(changed_names)}. "
         f"Consider updating uv.lock.",
         flush=True,
     )
     uv_lock_cmd = [uv_path, "lock", "--project", str(wdir)]
-    for name in unfrozen_names:
+    for name in changed_names:
         uv_lock_cmd += ["--upgrade-package", name]
     if python_path:
         uv_lock_cmd += ["--python", python_path]
     subprocess.check_call(uv_lock_cmd)
+    return "--frozen"
 
 
 def _group_args(manifest: Manifest) -> list[str]:
@@ -328,9 +329,11 @@ def cmd_build(manifest: Manifest, config: BuildConfig) -> None:
 
     python_path = _install_managed_python(uv_path, manifest["host_python"])
 
-    _relock_unfrozen_wheels(wdir, manifest, wheel_entries, uv_path, python_path)
+    lock_flag = _prepare_sync_lock(
+        wdir, manifest["lock_policy"], wheel_entries, uv_path, python_path
+    )
 
-    uv_cmd = [uv_path, "sync", "--frozen", "--project", str(wdir)]
+    uv_cmd = [uv_path, "sync", lock_flag, "--project", str(wdir)]
     uv_cmd += _group_args(manifest)
     uv_cmd += ["--python", python_path]
     subprocess.check_call(uv_cmd)
@@ -798,8 +801,8 @@ def cmd_bundle(manifest: Manifest, config: BundleConfig) -> None:
                 uv_path, wdir / ".host_python", host.key
             ).resolve()
 
-        _relock_unfrozen_wheels(
-            wdir, manifest, wheel_entries, uv_path, str(host_python_bin)
+        lock_flag = _prepare_sync_lock(
+            wdir, manifest["lock_policy"], wheel_entries, uv_path, str(host_python_bin)
         )
         build_env = _configure_build_env(
             uv_path,
@@ -818,7 +821,7 @@ def cmd_bundle(manifest: Manifest, config: BundleConfig) -> None:
         sync_cmd = [
             str(uv_path),
             "sync",
-            "--frozen",
+            lock_flag,
             "--no-editable",
             *_group_args(manifest),
             # WARNING: Use `python3` rather than `python`.

@@ -131,7 +131,7 @@ def test_wheel_override(copy_project):
     build.write_text(
         build.read_text().replace(
             "uv_py_workspace(",
-            """uv_py_import_wheel(name = "patched", src = "//patched:wheel", dist_name = "Lib", frozen = False)
+            """uv_py_import_wheel(name = "patched", src = "//patched:wheel", dist_name = "Lib")
 uv_py_workspace(wheels = [":patched"],""",
         )
     )
@@ -193,3 +193,42 @@ uv_py_workspace(name = "indirect", members = [":app"], lock = "uv.lock", host_py
         assert result.returncode != 0, workspace
         for expected in ("demo-pkg", "//:first", f"//:{other}"):
             assert expected in result.stderr, result.stderr
+
+
+def test_lock_policy(copy_project):
+    project = copy_project("import_from_rules_python")
+    build = project / "BUILD.bazel"
+    lock = project / "uv.lock"
+    run(project, "bazel", "run", "//:ws.lock")
+    original = lock.read_bytes()
+
+    # Rebuild the wheel without changing its version.
+    (project / "lib/lib/__init__.py").write_text('def greet(name): return "updated"\n')
+    assert "updated" in run(project, "bazel", "run", "//:run.bundle").splitlines()
+    assert lock.read_bytes() == original
+
+    build.write_text(
+        build.read_text().replace(
+            "uv_py_workspace(", 'uv_py_workspace(lock_policy = "strict",'
+        )
+    )
+    result = subprocess.run(
+        ["bazel", "build", "//:ws.bundle"], cwd=project, capture_output=True, text=True
+    )
+    assert result.returncode != 0, result.stderr
+    assert "hash" in result.stderr.lower(), result.stderr
+    assert lock.read_bytes() == original
+
+    run(project, "bazel", "run", "//:ws.lock")
+    assert run(project, "bazel", "run", "//:run.bundle") == "updated"
+
+    pyproject = project / "app/pyproject.toml"
+    # A new direct dependency needs a lock update even if it is already transitive.
+    pyproject.write_text(
+        pyproject.read_text().replace('["lib"]', '["lib", "iniconfig"]')
+    )
+    result = subprocess.run(
+        ["bazel", "build", "//:ws"], cwd=project, capture_output=True, text=True
+    )
+    assert result.returncode != 0, result.stderr
+    assert "needs to be updated" in result.stderr, result.stderr

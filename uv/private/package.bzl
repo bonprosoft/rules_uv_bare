@@ -29,12 +29,7 @@ def _uv_py_package_rule_impl(ctx):
         whl = w[UvPyWheelInfo]
         if whl.label not in seen:
             seen[whl.label] = True
-            transitive_wheels.append(struct(
-                label = whl.label,
-                wheel = whl.wheel,
-                dist_name = whl.dist_name,
-                frozen = whl.frozen,
-            ))
+            transitive_wheels.append(whl)
     for dep in ctx.attr.deps:
         for whl in dep[UvPyPackageInfo].transitive_wheels:
             if whl.label not in seen:
