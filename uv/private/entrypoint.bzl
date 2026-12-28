@@ -1,24 +1,22 @@
 """uv_py_entrypoint and uv_py_test rules."""
 
 load("//uv/private:paths.bzl", "rlocation_key")
+load("//uv/private:providers.bzl", "UvPyWorkspaceInfo")
 
 def _shell_double_quote(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`") + '"'
 
 def _uv_py_venv_impl(ctx):
-    workspace_file = ctx.attr.workspace[DefaultInfo].files.to_list()[0]
+    workspace = ctx.attr.workspace[UvPyWorkspaceInfo]
 
     # Wrap each element with double-quote so $(rlocation ...) will be expanded.
     cmd_str = " ".join([_shell_double_quote(c) for c in ctx.attr.cmd])
 
-    rlocation_path = rlocation_key(workspace_file.short_path, ctx.workspace_name)
-
-    if ctx.attr.bundle:
-        # Bundle mode: workspace_file is the venv directory artifact.
+    if workspace.marker == None:
+        rlocation_path = rlocation_key(workspace.directory.short_path, ctx.workspace_name)
         venv_bin_expr = '"$(rlocation "{}")/bin"'.format(rlocation_path)
     else:
-        # Dev mode: workspace_file is a marker file whose first line is the
-        # absolute path to the workspace directory containing .venv/bin.
+        rlocation_path = rlocation_key(workspace.marker.short_path, ctx.workspace_name)
         venv_bin_expr = '"$(head -1 "$(rlocation "{}")")/.venv/bin"'.format(rlocation_path)
 
     script = ctx.actions.declare_file(ctx.attr.name)
@@ -43,9 +41,8 @@ def _uv_py_venv_impl(ctx):
     return [DefaultInfo(executable = script, runfiles = runfiles)]
 
 _COMMON_ATTRS = {
-    "workspace": attr.label(mandatory = True),
+    "workspace": attr.label(mandatory = True, providers = [UvPyWorkspaceInfo]),
     "cmd": attr.string_list(mandatory = True),
-    "bundle": attr.bool(default = False, doc = "Use the bundled venv instead of the dev venv."),
     "data": attr.label_list(default = [], allow_files = True),
     "_script_template": attr.label(
         default = Label("@rules_uv_bare//uv/private:venv_entrypoint.sh.tpl"),
@@ -98,7 +95,7 @@ def uv_py_entrypoint(name, workspace, cmd, **kwargs):
     _uv_py_entrypoint_rule(name = name, workspace = workspace, cmd = cmd, **kwargs)
     bundle_kwargs = dict(kwargs)
     bundle_kwargs["tags"] = ["manual"] + bundle_kwargs.get("tags", [])
-    _uv_py_entrypoint_rule(name = name + ".bundle", workspace = workspace + ".bundle", cmd = cmd, bundle = True, **bundle_kwargs)
+    _uv_py_entrypoint_rule(name = name + ".bundle", workspace = workspace + ".bundle", cmd = cmd, **bundle_kwargs)
 
 def uv_py_test(name, workspace, cmd, **kwargs):
     """Runs a command in the workspace venv as a test.
@@ -115,7 +112,8 @@ def uv_py_test(name, workspace, cmd, **kwargs):
 
     Args:
         name: target name.
-        workspace: uv_py_workspace target.
+        workspace: uv_py_workspace target or its ``.bundle`` target. For bundles,
+            include any test sources needed at runtime in ``data``.
         cmd: command as a list of strings (e.g. ``["pytest", "tests/"]``).
             Supports ``$(rlocation REPO/path)`` for referencing runfiles.
         **kwargs: additional arguments forwarded to the underlying rule.

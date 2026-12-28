@@ -17,7 +17,7 @@ Provides:
   - uv_py_deploy: copies the built .bundle into a standalone directory
 
 For writing custom rules:
-  - UvPyPackageInfo / UvPyWheelInfo / UvBuildEnvInfo: providers emitted/consumed by these rules
+  - UvPyPackageInfo / UvPyWheelInfo / UvPyWorkspaceInfo / UvBuildEnvInfo: providers emitted/consumed by these rules
   - DEFAULT_PY_EXCLUDES: default glob excludes used by uv_py_package
   - to_exec_root_path: prefix an exec-root-relative path with EXEC_ROOT_MARKER
   - EXEC_ROOT_MARKER: marker prefix substituted to the absolute exec root at runtime
@@ -122,6 +122,26 @@ Wheel info
 | <a id="UvPyWheelInfo-wheel"></a>wheel |  .whl File    |
 | <a id="UvPyWheelInfo-dist_name"></a>dist_name |  Python distribution name (PyPI/dist name)    |
 | <a id="UvPyWheelInfo-frozen"></a>frozen |  If False, the wheel hash is re-resolved into uv.lock each build    |
+
+
+<a id="UvPyWorkspaceInfo"></a>
+
+## UvPyWorkspaceInfo
+
+<pre>
+load("@rules_uv_bare//uv:defs.bzl", "UvPyWorkspaceInfo")
+
+UvPyWorkspaceInfo(<a href="#UvPyWorkspaceInfo-directory">directory</a>, <a href="#UvPyWorkspaceInfo-marker">marker</a>)
+</pre>
+
+Environment produced by uv_py_workspace or its .bundle target.
+
+**FIELDS**
+
+| Name  | Description |
+| :------------- | :------------- |
+| <a id="UvPyWorkspaceInfo-directory"></a>directory |  Directory artifact containing .venv for development or bin for a bundle.    |
+| <a id="UvPyWorkspaceInfo-marker"></a>marker |  File containing the absolute development workspace path, or None for a bundle.    |
 
 
 <a id="to_exec_root_path"></a>
@@ -338,7 +358,7 @@ uv_py_test(
 | Name  | Description | Default Value |
 | :------------- | :------------- | :------------- |
 | <a id="uv_py_test-name"></a>name |  target name.   |  none |
-| <a id="uv_py_test-workspace"></a>workspace |  uv_py_workspace target.   |  none |
+| <a id="uv_py_test-workspace"></a>workspace |  uv_py_workspace target or its ``.bundle`` target. For bundles, include any test sources needed at runtime in ``data``.   |  none |
 | <a id="uv_py_test-cmd"></a>cmd |  command as a list of strings (e.g. ``["pytest", "tests/"]``). Supports ``$(rlocation REPO/path)`` for referencing runfiles.   |  none |
 | <a id="uv_py_test-kwargs"></a>kwargs |  additional arguments forwarded to the underlying rule.   |  none |
 

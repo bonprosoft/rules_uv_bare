@@ -50,3 +50,11 @@ UvPyManifestInfo = provider(
         "host_python": "uv python key for the host interpreter",
     },
 )
+
+UvPyWorkspaceInfo = provider(
+    "Environment produced by uv_py_workspace or its .bundle target.",
+    fields = {
+        "directory": "Directory artifact containing .venv for development or bin for a bundle.",
+        "marker": "File containing the absolute development workspace path, or None for a bundle.",
+    },
+)
