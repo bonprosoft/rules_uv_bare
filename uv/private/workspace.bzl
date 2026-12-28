@@ -16,6 +16,9 @@ def _uv_multi_platform_transition_impl(settings, attr):
     platform_markers = attr.platform_markers
     if not platform_markers:
         return {_IDENTITY_KEY: {"//command_line_option:platforms": settings["//command_line_option:platforms"]}}
+    distinct_markers = {marker: True for marker in platform_markers.values()}
+    if len(distinct_markers) != len(platform_markers):
+        fail("Each platform in platform_markers must have a unique marker")
     return {
         marker: {"//command_line_option:platforms": [str(platform_label)]}
         for platform_label, marker in platform_markers.items()
@@ -27,80 +30,62 @@ _uv_multi_platform_transition = transition(
     outputs = ["//command_line_option:platforms"],
 )
 
-def _fail_conflict(dist_name, existing, label):
-    fail("dist_name '%s' is claimed by both '%s' and '%s'" % (dist_name, existing, label))
-
-def _warn_conflict(dist_name, existing, label):
-    # buildifier: disable=print
-    print("WARNING: dist_name '%s' is already claimed by '%s': transitive target '%s' is ignored" % (
-        dist_name,
-        existing,
-        label,
-    ))
-
-def _claim(dist_name, label, seen_names, seen_labels, on_conflict):
-    # Register (dist_name, label).
-    # Returns True if newly claimed.
-    # Returns False if the label was already seen.
-    # If dist_name conflicts with a different label, calls on_conflict (fail or warn) and returns False.
-    if label in seen_labels:
+def _claim(item, owners, direct = None):
+    name = item.dist_name
+    if name not in owners:
+        owners[name] = item.label
+        return True
+    if owners[name] == item.label or (direct != None and name in direct):
         return False
-    seen_labels[label] = True
-    if dist_name in seen_names:
-        on_conflict(dist_name, seen_names[dist_name], label)
-        return False
-    seen_names[dist_name] = label
-    return True
+
+    hint = " Select one explicitly in uv_py_workspace members or wheels." if direct != None else ""
+    fail("dist_name '%s' is claimed by both '%s' and '%s'.%s" % (name, owners[name], item.label, hint))
 
 def _collect_members_and_wheels(members_attr, split_wheels_attr, has_platform_markers):
-    seen_names = {}  # dist_name -> label
-    seen_labels = {}  # label -> True
+    owners = {}  # normalized distribution name -> label
     members = []
-    wheels = []  # list of structs with variants
+    wheels = []
     wheel_inputs = []
 
-    # Direct members. Conflicts are fatal.
-    direct_member_labels = {m[UvPyPackageInfo].label: True for m in members_attr}
-    for m in members_attr:
-        for pkg in m[UvPyPackageInfo].transitive_packages:
-            if pkg.label in direct_member_labels and _claim(pkg.dist_name, pkg.label, seen_names, seen_labels, _fail_conflict):
-                members.append(pkg)
+    for member in members_attr:
+        pkg = member[UvPyPackageInfo]
+        if _claim(pkg, owners):
+            members.append(pkg)
 
-    # Explicitly-listed wheels (may carry per-platform variants). Conflicts fatal.
-    explicit_wheel_data = {}  # dist_name -> {label, frozen, variants}
+    # Only different configurations of the same target are platform variants.
+    explicit = {}
     for config_key, wheel_targets in split_wheels_attr.items():
         marker = "" if config_key == _IDENTITY_KEY else config_key
         for w in wheel_targets:
             whl = w[UvPyWheelInfo]
-            data = explicit_wheel_data.setdefault(whl.dist_name, {
-                "label": whl.label,
-                "dist_name": whl.dist_name,
-                "frozen": whl.frozen,
-                "variants": [],
-            })
-            data["variants"].append(struct(wheel = whl.wheel, marker = marker))
-    for data in explicit_wheel_data.values():
-        if _claim(data["dist_name"], data["label"], seen_names, seen_labels, _fail_conflict):
-            wheels.append(struct(
-                label = data["label"],
-                dist_name = data["dist_name"],
-                frozen = data["frozen"],
-                variants = data["variants"],
-            ))
-            wheel_inputs.extend([v.wheel for v in data["variants"]])
+            if whl.label not in explicit:
+                _claim(whl, owners)
+                explicit[whl.label] = struct(
+                    label = whl.label,
+                    dist_name = whl.dist_name,
+                    frozen = whl.frozen,
+                    variants = [],
+                )
+            entry = explicit[whl.label]
+            if entry.dist_name != whl.dist_name or entry.frozen != whl.frozen:
+                fail("%s must have the same dist_name and frozen setting on all platforms" % whl.label)
+            entry.variants.append(struct(wheel = whl.wheel, marker = marker))
+            wheel_inputs.append(whl.wheel)
+    wheels.extend(explicit.values())
 
-    # Transitive members + wheels (conflicts warn and skip).
+    # Workspace declarations override transitive dependencies by name.
+    direct = dict(owners)
     for member in members_attr:
         for pkg in member[UvPyPackageInfo].transitive_packages:
-            if _claim(pkg.dist_name, pkg.label, seen_names, seen_labels, _warn_conflict):
+            if _claim(pkg, owners, direct):
                 members.append(pkg)
         for whl in member[UvPyPackageInfo].transitive_wheels:
-            if whl.label in seen_labels:
+            if not _claim(whl, owners, direct):
                 continue
 
             # A platform-specific transitive wheel can't get the split transition,
             # so require it to be listed explicitly in 'wheels' under platform_markers.
-            if has_platform_markers and not whl.wheel.basename.endswith("-none-any.whl") and whl.dist_name not in seen_names:
+            if has_platform_markers and not whl.wheel.basename.endswith("-none-any.whl"):
                 fail(
                     ("Cross-platform wheel '%s' (from wheel_deps of '%s') has a platform-specific " +
                      "filename but is not listed in 'wheels' of uv_py_workspace. When using " +
@@ -110,14 +95,13 @@ def _collect_members_and_wheels(members_attr, split_wheels_attr, has_platform_ma
                         member.label,
                     ),
                 )
-            if _claim(whl.dist_name, whl.label, seen_names, seen_labels, _warn_conflict):
-                wheels.append(struct(
-                    label = whl.label,
-                    dist_name = whl.dist_name,
-                    frozen = whl.frozen,
-                    variants = [struct(wheel = whl.wheel, marker = "")],
-                ))
-                wheel_inputs.append(whl.wheel)
+            wheels.append(struct(
+                label = whl.label,
+                dist_name = whl.dist_name,
+                frozen = whl.frozen,
+                variants = [struct(wheel = whl.wheel, marker = "")],
+            ))
+            wheel_inputs.append(whl.wheel)
 
     return members, wheels, wheel_inputs
 
@@ -368,6 +352,11 @@ def uv_py_workspace(
 
     Use ``uv_py_lock`` and ``uv_py_export`` for lock-file management and workspace export.
 
+    Direct entries in ``members`` and ``wheels`` override transitive dependencies
+    with the same normalized distribution name. If two transitive targets
+    conflict, list the preferred one directly. Two different direct targets
+    cannot claim the same name.
+
     **Example**
 
     ```bzl
@@ -391,7 +380,7 @@ def uv_py_workspace(
         wheels: uv_py_import_wheel targets whose .whl files are registered
             as ``[tool.uv.sources]`` path entries in the generated pyproject.toml.
         platform_markers: dict of platform label to PEP 508 marker string.
-            When provided, each wheel is built under every listed platform via
+            Each marker must be unique. Each wheel is built under every listed platform via
             a split transition. Keys are platform labels (e.g. ``":linux_x86_64"``), values
             are marker expressions (e.g. ``"platform_machine == 'x86_64'"``).
         requires_python: optional Python version constraint written to

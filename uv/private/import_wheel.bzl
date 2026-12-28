@@ -1,6 +1,6 @@
 """uv_py_import_wheel rule."""
 
-load("//uv/private:providers.bzl", "UvPyWheelInfo")
+load("//uv/private:providers.bzl", "UvPyWheelInfo", "normalize_dist_name")
 
 def _uv_py_import_wheel_impl(ctx):
     whl = ctx.file.src
@@ -10,14 +10,11 @@ def _uv_py_import_wheel_impl(ctx):
         basename = whl.basename
         pkg_name = basename.split("-")[0]
 
-    # Normalize _ to -
-    pkg_name = pkg_name.replace("_", "-")
-
     return [
         UvPyWheelInfo(
             label = str(ctx.label),
             wheel = whl,
-            dist_name = pkg_name,
+            dist_name = normalize_dist_name(pkg_name),
             frozen = ctx.attr.frozen,
         ),
         DefaultInfo(files = depset([whl])),
@@ -49,7 +46,7 @@ uv_py_import_wheel(
             default = "",
             doc = "Python distribution name override (i.e. ``[project].name``). " +
                   "Inferred from the wheel filename if not set. " +
-                  "Underscores are normalized to hyphens.",
+                  "Names are lowercased and runs of hyphens, underscores or periods become one hyphen.",
         ),
         "frozen": attr.bool(
             default = True,

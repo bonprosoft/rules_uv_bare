@@ -53,7 +53,7 @@ uv_py_import_wheel(
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="uv_py_import_wheel-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="uv_py_import_wheel-src"></a>src |  The .whl file to import.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
-| <a id="uv_py_import_wheel-dist_name"></a>dist_name |  Python distribution name override (i.e. ``[project].name``). Inferred from the wheel filename if not set. Underscores are normalized to hyphens.   | String | optional |  `""`  |
+| <a id="uv_py_import_wheel-dist_name"></a>dist_name |  Python distribution name override (i.e. ``[project].name``). Inferred from the wheel filename if not set. Names are lowercased and runs of hyphens, underscores or periods become one hyphen.   | String | optional |  `""`  |
 | <a id="uv_py_import_wheel-frozen"></a>frozen |  If True (default), trust the wheel's hash in uv.lock. Set False for wheels that Bazel rebuilds (whose contents change between builds); the hash is then re-resolved into uv.lock.   | Boolean | optional |  `True`  |
 
 
@@ -305,7 +305,7 @@ uv_py_package(name = "my_package")
 | <a id="uv_py_package-data"></a>data |  non-Python data files to include in the package (YAML, JSON, CSV, .pyi stubs, py.typed markers, templates, etc.).   |  `None` |
 | <a id="uv_py_package-deps"></a>deps |  first-party uv_py_package targets this package depends on. Enables automatic transitive member resolution in uv_py_workspace.   |  `[]` |
 | <a id="uv_py_package-wheel_deps"></a>wheel_deps |  uv_py_import_wheel targets this package depends on. Wheels are collected transitively by uv_py_workspace.   |  `[]` |
-| <a id="uv_py_package-dist_name"></a>dist_name |  Python distribution name override (i.e. ``[project].name`` in its pyproject.toml). Defaults to ``name``. Underscores are normalized to hyphens.   |  `None` |
+| <a id="uv_py_package-dist_name"></a>dist_name |  Python distribution name override (i.e. ``[project].name`` in its pyproject.toml). Defaults to ``name``. Names are lowercased and runs of hyphens, underscores or periods become one hyphen.   |  `None` |
 | <a id="uv_py_package-visibility"></a>visibility |  Bazel visibility.   |  `["//visibility:public"]` |
 
 
@@ -399,6 +399,11 @@ Also creates the following sub-targets:
 
 Use ``uv_py_lock`` and ``uv_py_export`` for lock-file management and workspace export.
 
+Direct entries in ``members`` and ``wheels`` override transitive dependencies
+with the same normalized distribution name. If two transitive targets
+conflict, list the preferred one directly. Two different direct targets
+cannot claim the same name.
+
 **Example**
 
 ```bzl
@@ -421,7 +426,7 @@ uv_py_workspace(
 | <a id="uv_py_workspace-lock"></a>lock |  the uv.lock file.   |  none |
 | <a id="uv_py_workspace-host_python"></a>host_python |  uv python key for the **host** interpreter that runs ``uv lock`` / ``uv sync`` / ``uv build`` (e.g. ``"cpython-3.12"`` or ``"cpython-3.12.5"``). Anything ``uv python list`` resolves is accepted. The interpreter is fetched via ``uv python install`` at action time and reused across actions via the uv cache.   |  none |
 | <a id="uv_py_workspace-wheels"></a>wheels |  uv_py_import_wheel targets whose .whl files are registered as ``[tool.uv.sources]`` path entries in the generated pyproject.toml.   |  `[]` |
-| <a id="uv_py_workspace-platform_markers"></a>platform_markers |  dict of platform label to PEP 508 marker string. When provided, each wheel is built under every listed platform via a split transition. Keys are platform labels (e.g. ``":linux_x86_64"``), values are marker expressions (e.g. ``"platform_machine == 'x86_64'"``).   |  `{}` |
+| <a id="uv_py_workspace-platform_markers"></a>platform_markers |  dict of platform label to PEP 508 marker string. Each marker must be unique. Each wheel is built under every listed platform via a split transition. Keys are platform labels (e.g. ``":linux_x86_64"``), values are marker expressions (e.g. ``"platform_machine == 'x86_64'"``).   |  `{}` |
 | <a id="uv_py_workspace-requires_python"></a>requires_python |  optional Python version constraint written to ``project.requires-python`` in the generated workspace pyproject.toml. Leave empty to omit the field. uv lock will then use the ``host_python`` interpreter (and member pyprojects' ``requires-python``) for resolution scope. Set explicitly (e.g. ``">=3.10"``) when you need a specific range.   |  `""` |
 | <a id="uv_py_workspace-dependency_groups"></a>dependency_groups |  dict of group name to dep list (e.g. ``{"test": ["pytest>=8.0"]}``). All of these groups are installed. The groups of the members are not.   |  `{}` |
 | <a id="uv_py_workspace-extra_pyproject_content"></a>extra_pyproject_content |  additional TOML content appended verbatim to the generated pyproject.toml.   |  `""` |
