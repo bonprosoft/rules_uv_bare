@@ -1,0 +1,61 @@
+name: Examples
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: astral-sh/setup-uv@v6
+      - name: Run examples and package cross builds
+        env:
+          CROSS_ARTIFACTS: ${{ runner.temp }}
+          USE_BAZEL_VERSION: 9.0.1
+          COPYFILE_DISABLE: '1'
+        run: uv run --project tests --locked --python 3.12 pytest -v tests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.os }}
+          path: ${{ runner.temp }}/linux_*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  run-cross:
+    needs: examples
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: ubuntu-24.04
+            target: linux_aarch64
+            os: ubuntu-24.04-arm
+          - host: macos-15
+            target: linux_aarch64
+            os: ubuntu-24.04-arm
+          - host: macos-15
+            target: linux_x86_64
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundles-${{ matrix.host }}
+      - name: Run deployed app without the source checkout
+        shell: bash
+        run: |
+          tar -xzf ${{ matrix.target }}.tar.gz
+          bin/python3 -I -c 'import msgpack._cmsgpack, native_lib._ext'
+          bin/app | grep -Fx "msgpack roundtrip: {'result': 5}"
