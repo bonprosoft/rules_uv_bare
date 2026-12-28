@@ -15,7 +15,7 @@ Provides:
   - uv_py_deploy: copies the built .bundle into a standalone directory
 
 For writing custom rules:
-  - UvPyPackageInfo / UvPyWheelInfo / UvBuildEnvInfo: providers emitted/consumed by these rules
+  - UvPyPackageInfo / UvPyWheelInfo / UvPyWorkspaceInfo / UvBuildEnvInfo: providers emitted/consumed by these rules
   - DEFAULT_PY_EXCLUDES: default glob excludes used by uv_py_package
   - to_exec_root_path: prefix an exec-root-relative path with EXEC_ROOT_MARKER
   - EXEC_ROOT_MARKER: marker prefix substituted to the absolute exec root at runtime
@@ -27,7 +27,7 @@ load("//uv/private:import_wheel.bzl", _uv_py_import_wheel = "uv_py_import_wheel"
 load("//uv/private:lock.bzl", _uv_py_export = "uv_py_export", _uv_py_lock = "uv_py_lock")
 load("//uv/private:markers.bzl", _EXEC_ROOT_MARKER = "EXEC_ROOT_MARKER", _to_exec_root_path = "to_exec_root_path")
 load("//uv/private:package.bzl", _DEFAULT_PY_EXCLUDES = "DEFAULT_PY_EXCLUDES", _uv_py_package = "uv_py_package")
-load("//uv/private:providers.bzl", _UvBuildEnvInfo = "UvBuildEnvInfo", _UvPyPackageInfo = "UvPyPackageInfo", _UvPyWheelInfo = "UvPyWheelInfo")
+load("//uv/private:providers.bzl", _UvBuildEnvInfo = "UvBuildEnvInfo", _UvPyPackageInfo = "UvPyPackageInfo", _UvPyWheelInfo = "UvPyWheelInfo", _UvPyWorkspaceInfo = "UvPyWorkspaceInfo")
 load("//uv/private:wheel.bzl", _uv_py_wheel = "uv_py_wheel")
 load("//uv/private:workspace.bzl", _uv_py_workspace = "uv_py_workspace")
 
@@ -36,6 +36,7 @@ EXEC_ROOT_MARKER = _EXEC_ROOT_MARKER
 UvBuildEnvInfo = _UvBuildEnvInfo
 UvPyPackageInfo = _UvPyPackageInfo
 UvPyWheelInfo = _UvPyWheelInfo
+UvPyWorkspaceInfo = _UvPyWorkspaceInfo
 to_exec_root_path = _to_exec_root_path
 uv_py_entrypoint = _uv_py_entrypoint
 uv_py_export = _uv_py_export

@@ -43,7 +43,10 @@ bzl_library(
     name = "entrypoint",
     srcs = ["entrypoint.bzl"],
     visibility = ["//uv:__pkg__"],
-    deps = [":paths"],
+    deps = [
+        ":paths",
+        ":providers",
+    ],
 )
 
 bzl_library(

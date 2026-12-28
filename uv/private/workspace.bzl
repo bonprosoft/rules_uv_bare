@@ -2,7 +2,7 @@
 
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//uv/private:paths.bzl", "package_inputs")
-load("//uv/private:providers.bzl", "UvBuildEnvInfo", "UvPyManifestInfo", "UvPyPackageInfo", "UvPyWheelInfo")
+load("//uv/private:providers.bzl", "UvBuildEnvInfo", "UvPyManifestInfo", "UvPyPackageInfo", "UvPyWheelInfo", "UvPyWorkspaceInfo")
 load("//uv/private:uv_env.bzl", "with_uv_env_defaults")
 
 # Split-transition branch key used when no platform_markers are set.
@@ -295,7 +295,10 @@ def _uv_py_workspace_rule_impl(ctx):
         files = [venv_marker, venv_dir] + info.wheel_inputs,
         transitive_files = info.member_files,
     )
-    return [DefaultInfo(files = depset([venv_marker]), runfiles = runfiles)]
+    return [
+        DefaultInfo(files = depset([venv_marker]), runfiles = runfiles),
+        UvPyWorkspaceInfo(directory = venv_dir, marker = venv_marker),
+    ]
 
 _uv_py_workspace_rule = rule(
     implementation = _uv_py_workspace_rule_impl,
@@ -326,7 +329,10 @@ def _uv_py_workspace_bundle_rule_impl(ctx):
     _run_workspace_tool(ctx, info, config_file, "bundle", [bundle_dir], env, env_provider_files)
 
     runfiles = ctx.runfiles(files = [bundle_dir])
-    return [DefaultInfo(files = depset([bundle_dir]), runfiles = runfiles)]
+    return [
+        DefaultInfo(files = depset([bundle_dir]), runfiles = runfiles),
+        UvPyWorkspaceInfo(directory = bundle_dir, marker = None),
+    ]
 
 _uv_py_workspace_bundle_rule = rule(
     implementation = _uv_py_workspace_bundle_rule_impl,
