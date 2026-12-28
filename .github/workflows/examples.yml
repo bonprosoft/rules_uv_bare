@@ -21,6 +21,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Run examples and package cross builds
         env:
+          EXAMPLE_SANDBOX: ${{ runner.os == 'Linux' && 'linux-sandbox' || 'darwin-sandbox' }}
           CROSS_ARTIFACTS: ${{ runner.temp }}
           USE_BAZEL_VERSION: 9.0.1
           COPYFILE_DISABLE: '1'
