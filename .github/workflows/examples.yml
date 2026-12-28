@@ -15,15 +15,27 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
+    env:
+      USE_BAZEL_VERSION: 9.0.1
     steps:
       - uses: actions/checkout@v4
       - uses: bazel-contrib/setup-bazel@0.15.0
       - uses: astral-sh/setup-uv@v6
+      - name: Allow Bazel's Linux sandbox to create user namespaces
+        if: runner.os == 'Linux'
+        run: |
+          sandbox="$(bazel --batch info install_base)/linux-sandbox"
+          sudo apparmor_parser -r <<EOF
+          abi <abi/4.0>,
+          profile bazel-linux-sandbox "$sandbox" flags=(unconfined) {
+            userns,
+          }
+          EOF
+          "$sandbox" -- /bin/true
       - name: Run examples and package cross builds
         env:
           EXAMPLE_SANDBOX: ${{ runner.os == 'Linux' && 'linux-sandbox' || 'darwin-sandbox' }}
           CROSS_ARTIFACTS: ${{ runner.temp }}
-          USE_BAZEL_VERSION: 9.0.1
           COPYFILE_DISABLE: '1'
         run: uv run --project tests --locked --python 3.12 pytest -v tests
       - uses: actions/upload-artifact@v4

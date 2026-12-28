@@ -19,8 +19,10 @@ temporary copies. The package input test checks that the wheel and bundle
 include declared files and exclude an undeclared file.
 
 CI requires `linux-sandbox` or `darwin-sandbox` for the package input builds
-and the native example's test runner. Locally, Bazel chooses an available
-sandbox by default. To reproduce the Linux CI check, run
+and the native example's test runner. On Ubuntu 24.04, CI loads an AppArmor
+profile that allows Bazel's `linux-sandbox` binary to create user namespaces.
+Locally, Bazel chooses an available sandbox by default. To reproduce the
+Linux CI check on a host that allows user namespaces, run
 `EXAMPLE_SANDBOX=linux-sandbox make -C examples`.
 
 Builds reuse Bazel and uv caches. `make -C examples clean` clears only the
