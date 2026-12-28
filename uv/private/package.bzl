@@ -1,14 +1,11 @@
 """uv_py_package rule and macro."""
 
-load("//uv/private:providers.bzl", "UvPyPackageInfo", "UvPyWheelInfo")
+load("//uv/private:providers.bzl", "UvPyPackageInfo", "UvPyWheelInfo", "normalize_dist_name")
 
 DEFAULT_PY_EXCLUDES = ["build/**", "dist/**", ".venv/**", "__pycache__/**"]
 
 def _uv_py_package_rule_impl(ctx):
-    dist_name = ctx.attr.dist_name or ctx.label.name
-
-    # Normalize _ to -
-    dist_name = dist_name.replace("_", "-")
+    dist_name = normalize_dist_name(ctx.attr.dist_name or ctx.label.name)
 
     self_pkg = struct(
         label = str(ctx.label),
@@ -103,7 +100,8 @@ def uv_py_package(
         wheel_deps: uv_py_import_wheel targets this package depends on.
             Wheels are collected transitively by uv_py_workspace.
         dist_name: Python distribution name override (i.e. ``[project].name`` in its
-            pyproject.toml). Defaults to ``name``. Underscores are normalized to hyphens.
+            pyproject.toml). Defaults to ``name``. Names are lowercased and runs of
+            hyphens, underscores or periods become one hyphen.
         visibility: Bazel visibility.
     """
     if srcs == None:

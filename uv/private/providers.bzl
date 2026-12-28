@@ -1,5 +1,10 @@
 """Providers for rules_uv_bare."""
 
+def normalize_dist_name(name):
+    """Return the normalized Python distribution name used by both providers."""
+    parts = name.lower().replace("_", "-").replace(".", "-").split("-")
+    return "-".join([part for part in parts if part])
+
 UvPyPackageInfo = provider(
     "Package info",
     fields = {

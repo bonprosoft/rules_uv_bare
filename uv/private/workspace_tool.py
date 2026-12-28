@@ -122,14 +122,13 @@ def _generate_pyproject(
 ) -> str:
     # WARNING: Do not use table.
     # If `extra_content` defines the same table (e.g., `[tool.uv]`), an error would occur.
-    project_names = [n.replace("_", "-") for n in pkg_names]
     members_toml = ", ".join(f'".source/{n}"' for n in pkg_names)
-    deps_parts = [f'"{p}"' for p in project_names]
+    deps_parts = [f'"{p}"' for p in pkg_names]
     for name in wheels:
         deps_parts.append(f'"{name}"')
     deps_toml = ", ".join(deps_parts)
     sources_lines = [
-        f"tool.uv.sources.{p} = {{ workspace = true }}" for p in project_names
+        f"tool.uv.sources.{p} = {{ workspace = true }}" for p in pkg_names
     ]
     for name, variant_list in wheels.items():
         if len(variant_list) == 1 and not variant_list[0]["marker"]:

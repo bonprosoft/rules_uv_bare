@@ -125,7 +125,7 @@ def test_wheel_override(copy_project):
     build.write_text(
         build.read_text().replace(
             "uv_py_workspace(",
-            """uv_py_import_wheel(name = "patched", src = "//patched:wheel", frozen = False)
+            """uv_py_import_wheel(name = "patched", src = "//patched:wheel", dist_name = "Lib", frozen = False)
 uv_py_workspace(wheels = [":patched"],""",
         )
     )
@@ -145,3 +145,37 @@ def test_package_inputs(copy_project):
             assert archive.read(name) == (site / name).read_bytes()
         assert "lib/undeclared.json" not in archive.namelist()
     assert not (site / "lib/undeclared.json").exists()
+
+
+def test_distribution_conflicts(copy_project):
+    project = copy_project("basic")
+    # Bazel validates these declarations before reading the wheel contents.
+    wheel = "Demo_Pkg-1.0-py3-none-any.whl"
+    (project / wheel).touch()
+    (project / "pyproject.toml").touch()
+    (project / "BUILD.bazel").write_text(f"""
+load("@rules_uv_bare//uv:defs.bzl", "uv_py_import_wheel", "uv_py_package", "uv_py_workspace")
+
+uv_py_import_wheel(name = "first", src = "{wheel}")
+uv_py_import_wheel(name = "second", src = "{wheel}", dist_name = "DEMO._-Pkg")
+uv_py_package(name = "member", dist_name = "Demo.Pkg")
+uv_py_package(name = "app", wheel_deps = [":first", ":second"])
+
+uv_py_workspace(name = "direct", members = [], wheels = [":first", ":second"], lock = "uv.lock", host_python = "3.12")
+uv_py_workspace(name = "mixed", members = [":member"], wheels = [":first"], lock = "uv.lock", host_python = "3.12")
+uv_py_workspace(name = "indirect", members = [":app"], lock = "uv.lock", host_python = "3.12")
+""")
+    for workspace, other in [
+        ("direct", "second"),
+        ("mixed", "member"),
+        ("indirect", "second"),
+    ]:
+        result = subprocess.run(
+            ["bazel", "build", "--nobuild", f"//:{workspace}.manifest"],
+            cwd=project,
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode != 0, workspace
+        for expected in ("demo-pkg", "//:first", f"//:{other}"):
+            assert expected in result.stderr, result.stderr

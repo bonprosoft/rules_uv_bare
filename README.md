@@ -276,6 +276,15 @@ uv_py_workspace(
 )
 ```
 
+To replace a transitive wheel in one workspace, list the replacement in
+`uv_py_workspace(wheels = [":patched_ext"], ...)` with the same distribution
+name. Direct workspace entries take precedence over transitive dependencies.
+For example, `My_Ext`, `my.ext` and `my-ext` all resolve to `my-ext`.
+
+If two transitive targets claim the same name, select one in `members` or
+`wheels`. Listing both directly is an error. For platform variants, list a
+single wheel target and use `platform_markers`.
+
 See `examples/import_from_rules_python/` for more details.
 
 ## Native build / cross-platform deployment
