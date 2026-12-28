@@ -3,7 +3,6 @@ load("@rules_uv_bare//uv:defs.bzl", "uv_py_deploy", "uv_py_entrypoint", "uv_py_e
 uv_py_import_wheel(
     name = "lib",
     src = "//lib:wheel",
-    frozen = False,
     visibility = ["//:__subpackages__"],
 )
 

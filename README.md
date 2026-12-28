@@ -169,6 +169,17 @@ uv_py_test(
 bazel run //:my_workspace.lock
 ```
 
+The `lock_policy` on `uv_py_workspace` applies to all imported wheels,
+including transitive dependencies, in both development and bundle builds.
+
+- `"relock"` (default) refreshes changed wheel hashes in a working copy of
+  `uv.lock` before running `uv sync --frozen`.
+- `"strict"` runs `uv sync --locked`. If a dependency change requires a lock
+  update or an installed wheel's hash differs, the build fails. Run the lock
+  target above to update `uv.lock` explicitly.
+
+Neither policy changes the source lock file during a build. Both allow downloads.
+
 ### 5. Build and test
 
 ```bash

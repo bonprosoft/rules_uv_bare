@@ -63,12 +63,11 @@ def _collect_members_and_wheels(members_attr, split_wheels_attr, has_platform_ma
                 explicit[whl.label] = struct(
                     label = whl.label,
                     dist_name = whl.dist_name,
-                    frozen = whl.frozen,
                     variants = [],
                 )
             entry = explicit[whl.label]
-            if entry.dist_name != whl.dist_name or entry.frozen != whl.frozen:
-                fail("%s must have the same dist_name and frozen setting on all platforms" % whl.label)
+            if entry.dist_name != whl.dist_name:
+                fail("%s must have the same dist_name on all platforms" % whl.label)
             entry.variants.append(struct(wheel = whl.wheel, marker = marker))
             wheel_inputs.append(whl.wheel)
     wheels.extend(explicit.values())
@@ -98,7 +97,6 @@ def _collect_members_and_wheels(members_attr, split_wheels_attr, has_platform_ma
             wheels.append(struct(
                 label = whl.label,
                 dist_name = whl.dist_name,
-                frozen = whl.frozen,
                 variants = [struct(wheel = whl.wheel, marker = "")],
             ))
             wheel_inputs.append(whl.wheel)
@@ -116,6 +114,7 @@ def _uv_py_manifest_impl(ctx):
         "project_name": ctx.attr.project_name,
         "host_python": ctx.attr.host_python,
         "requires_python": ctx.attr.requires_python,
+        "lock_policy": ctx.attr.lock_policy,
         "lock_path": ctx.file.lock.path,
         "lock_short_path": ctx.file.lock.short_path,
         "packages": [
@@ -129,7 +128,6 @@ def _uv_py_manifest_impl(ctx):
         "wheels": [
             {
                 "name": w.dist_name,
-                "frozen": w.frozen,
                 "variants": [
                     {"path": v.wheel.path, "short_path": v.wheel.short_path, "marker": v.marker}
                     for v in w.variants
@@ -171,6 +169,7 @@ _uv_py_manifest_rule = rule(
         "wheels": attr.label_list(providers = [UvPyWheelInfo], cfg = _uv_multi_platform_transition),
         "platform_markers": attr.label_keyed_string_dict(default = {}),
         "lock": attr.label(allow_single_file = True),
+        "lock_policy": attr.string(values = ["relock", "strict"], mandatory = True),
         "host_python": attr.string(mandatory = True),
         "requires_python": attr.string(default = ""),
         "dependency_groups": attr.string_list_dict(),
@@ -350,7 +349,8 @@ def uv_py_workspace(
         bundle_build_deps = [],
         bundle_interpreter = True,
         target_compatible_with = [],
-        visibility = ["//visibility:public"]):
+        visibility = ["//visibility:public"],
+        lock_policy = "relock"):
     """Define and builds a uv workspace from uv_py_package targets.
 
     Also creates the following sub-targets:
@@ -428,6 +428,10 @@ def uv_py_workspace(
             constraint list. Targets whose platform doesn't satisfy these
             constraints are skipped. It also applied to the sub-targets.
         visibility: Bazel visibility.
+        lock_policy: With ``"relock"`` (default), builds refresh the working copy
+            of the lock file for any changed wheel imported into the workspace.
+            With ``"strict"``, builds use ``uv sync --locked`` and fail if the lock
+            file needs an update. Use ``uv_py_lock`` to update it explicitly.
     """
     _uv_py_manifest_rule(
         name = name + ".manifest",
@@ -436,6 +440,7 @@ def uv_py_workspace(
         wheels = wheels,
         platform_markers = platform_markers,
         lock = lock,
+        lock_policy = lock_policy,
         host_python = host_python,
         requires_python = requires_python,
         dependency_groups = dependency_groups,

@@ -29,13 +29,14 @@ For writing custom rules:
 <pre>
 load("@rules_uv_bare//uv:defs.bzl", "uv_py_import_wheel")
 
-uv_py_import_wheel(<a href="#uv_py_import_wheel-name">name</a>, <a href="#uv_py_import_wheel-src">src</a>, <a href="#uv_py_import_wheel-dist_name">dist_name</a>, <a href="#uv_py_import_wheel-frozen">frozen</a>)
+uv_py_import_wheel(<a href="#uv_py_import_wheel-name">name</a>, <a href="#uv_py_import_wheel-src">src</a>, <a href="#uv_py_import_wheel-dist_name">dist_name</a>)
 </pre>
 
 Imports a pre-built .whl file for use in a uv workspace.
 
 The wheel is registered as a ``[tool.uv.sources]`` in the generated pyproject.toml.
 Use ``wheel_deps`` on ``uv_py_package`` or ``wheels`` on ``uv_py_workspace`` to include it.
+The workspace's ``lock_policy`` controls how builds handle changed wheels.
 
 **Example**
 
@@ -54,7 +55,6 @@ uv_py_import_wheel(
 | <a id="uv_py_import_wheel-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="uv_py_import_wheel-src"></a>src |  The .whl file to import.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="uv_py_import_wheel-dist_name"></a>dist_name |  Python distribution name override (i.e. ``[project].name``). Inferred from the wheel filename if not set. Names are lowercased and runs of hyphens, underscores or periods become one hyphen.   | String | optional |  `""`  |
-| <a id="uv_py_import_wheel-frozen"></a>frozen |  If True (default), trust the wheel's hash in uv.lock. Set False for wheels that Bazel rebuilds (whose contents change between builds); the hash is then re-resolved into uv.lock.   | Boolean | optional |  `True`  |
 
 
 <a id="UvBuildEnvInfo"></a>
@@ -99,7 +99,7 @@ Package info
 | <a id="UvPyPackageInfo-srcs"></a>srcs |  Depset of source files    |
 | <a id="UvPyPackageInfo-data"></a>data |  Depset of data files    |
 | <a id="UvPyPackageInfo-transitive_packages"></a>transitive_packages |  List of structs(**UvPyPackageInfo) including self    |
-| <a id="UvPyPackageInfo-transitive_wheels"></a>transitive_wheels |  List of structs(**UvPyWheelInfo) including self    |
+| <a id="UvPyPackageInfo-transitive_wheels"></a>transitive_wheels |  Direct and transitive UvPyWheelInfo dependencies    |
 
 
 <a id="UvPyWheelInfo"></a>
@@ -109,7 +109,7 @@ Package info
 <pre>
 load("@rules_uv_bare//uv:defs.bzl", "UvPyWheelInfo")
 
-UvPyWheelInfo(<a href="#UvPyWheelInfo-label">label</a>, <a href="#UvPyWheelInfo-wheel">wheel</a>, <a href="#UvPyWheelInfo-dist_name">dist_name</a>, <a href="#UvPyWheelInfo-frozen">frozen</a>)
+UvPyWheelInfo(<a href="#UvPyWheelInfo-label">label</a>, <a href="#UvPyWheelInfo-wheel">wheel</a>, <a href="#UvPyWheelInfo-dist_name">dist_name</a>)
 </pre>
 
 Wheel info
@@ -121,7 +121,6 @@ Wheel info
 | <a id="UvPyWheelInfo-label"></a>label |  Stringified Bazel label    |
 | <a id="UvPyWheelInfo-wheel"></a>wheel |  .whl File    |
 | <a id="UvPyWheelInfo-dist_name"></a>dist_name |  Python distribution name (PyPI/dist name)    |
-| <a id="UvPyWheelInfo-frozen"></a>frozen |  If False, the wheel hash is re-resolved into uv.lock each build    |
 
 
 <a id="UvPyWorkspaceInfo"></a>
@@ -408,7 +407,7 @@ load("@rules_uv_bare//uv:defs.bzl", "uv_py_workspace")
 uv_py_workspace(<a href="#uv_py_workspace-name">name</a>, <a href="#uv_py_workspace-members">members</a>, <a href="#uv_py_workspace-lock">lock</a>, <a href="#uv_py_workspace-host_python">host_python</a>, <a href="#uv_py_workspace-wheels">wheels</a>, <a href="#uv_py_workspace-platform_markers">platform_markers</a>, <a href="#uv_py_workspace-requires_python">requires_python</a>,
                 <a href="#uv_py_workspace-dependency_groups">dependency_groups</a>, <a href="#uv_py_workspace-extra_pyproject_content">extra_pyproject_content</a>, <a href="#uv_py_workspace-env">env</a>, <a href="#uv_py_workspace-inherit_host_env">inherit_host_env</a>, <a href="#uv_py_workspace-build_env_deps">build_env_deps</a>,
                 <a href="#uv_py_workspace-bundle_target_platform">bundle_target_platform</a>, <a href="#uv_py_workspace-bundle_manylinux">bundle_manylinux</a>, <a href="#uv_py_workspace-bundle_build_deps">bundle_build_deps</a>, <a href="#uv_py_workspace-bundle_interpreter">bundle_interpreter</a>,
-                <a href="#uv_py_workspace-target_compatible_with">target_compatible_with</a>, <a href="#uv_py_workspace-visibility">visibility</a>)
+                <a href="#uv_py_workspace-target_compatible_with">target_compatible_with</a>, <a href="#uv_py_workspace-visibility">visibility</a>, <a href="#uv_py_workspace-lock_policy">lock_policy</a>)
 </pre>
 
 Define and builds a uv workspace from uv_py_package targets.
@@ -461,5 +460,6 @@ uv_py_workspace(
 | <a id="uv_py_workspace-bundle_interpreter"></a>bundle_interpreter |  if ``True`` (default), bundle a standalone Python interpreter. If ``False``, the bundle doesn't include an interpreter, and puts a ``bin/python3`` shim instead that searches ``python3.X``/``python3`` over ``PATH``.   |  `True` |
 | <a id="uv_py_workspace-target_compatible_with"></a>target_compatible_with |  standard Bazel ``target_compatible_with`` constraint list. Targets whose platform doesn't satisfy these constraints are skipped. It also applied to the sub-targets.   |  `[]` |
 | <a id="uv_py_workspace-visibility"></a>visibility |  Bazel visibility.   |  `["//visibility:public"]` |
+| <a id="uv_py_workspace-lock_policy"></a>lock_policy |  With ``"relock"`` (default), builds refresh the working copy of the lock file for any changed wheel imported into the workspace. With ``"strict"``, builds use ``uv sync --locked`` and fail if the lock file needs an update. Use ``uv_py_lock`` to update it explicitly.   |  `"relock"` |
 
 
