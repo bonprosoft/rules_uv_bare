@@ -254,7 +254,8 @@ def _run_workspace_tool(ctx, info, config_file, verb, outputs, env, env_provider
         inputs = all_inputs,
         tools = [ctx.executable._uv],
         env = env,
-        execution_requirements = {"local": "1"},
+        # Editable installs record absolute paths that must survive the action.
+        execution_requirements = {"no-remote": "1"} if verb == "bundle" else {"local": "1"},
         use_default_shell_env = ctx.attr.inherit_host_env,
     )
 

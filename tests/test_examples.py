@@ -139,7 +139,15 @@ uv_py_workspace(wheels = [":patched"],""",
 def test_package_inputs(copy_project):
     project = copy_project("basic")
     (project / "lib/lib/undeclared.json").write_text("{}")
-    run(project, "bazel", "build", "//:ws.bundle", "//lib:wheel")
+    run(
+        project,
+        "bazel",
+        "build",
+        "--strategy=UvBundle=sandboxed",
+        "--strategy=UvBuildWheel=sandboxed",
+        "//:ws.bundle",
+        "//lib:wheel",
+    )
 
     out = project / "bazel-bin"
     (site,) = (out / "ws.bundle_dir/lib").glob("python*/site-packages")
