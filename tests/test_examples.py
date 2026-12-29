@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+SANDBOX = os.environ.get("EXAMPLE_SANDBOX", "sandboxed")
 EXPECTED = {
     "basic": "2 + 3 = 5",
     "native": "msgpack roundtrip: {'result': 5}",
@@ -30,7 +31,7 @@ def test_example(name, tmp_path):
     project = EXAMPLES / name
     assert EXPECTED[name] in run(project, "bazel", "run", "//:run")
     # The native example runs its tests against the bundle.
-    strategy = ["--strategy=TestRunner=sandboxed"] if name == "native" else []
+    strategy = [f"--strategy=TestRunner={SANDBOX}"] if name == "native" else []
     run(project, "bazel", "test", "--test_output=errors", *strategy, "//:test")
     assert EXPECTED[name] in run(project, "bazel", "run", "//:run.bundle")
     if name == "basic":
@@ -145,8 +146,8 @@ def test_package_inputs(copy_project):
         project,
         "bazel",
         "build",
-        "--strategy=UvBundle=sandboxed",
-        "--strategy=UvBuildWheel=sandboxed",
+        f"--strategy=UvBundle={SANDBOX}",
+        f"--strategy=UvBuildWheel={SANDBOX}",
         "//:ws.bundle",
         "//lib:wheel",
     )

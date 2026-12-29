@@ -9,6 +9,10 @@ Python or packages and use uv's cache. Remote execution and remote caching
 are disabled for these actions. Editable workspaces and their tests run locally
 without sandboxing.
 
+On Linux, bundle builds default `XDG_CACHE_HOME` to a temporary directory so
+build tools can write their caches when the home directory is read-only.
+This does not change `UV_CACHE_DIR`.
+
 ## Why rules\_uv\_bare?
 
 Suppose that you have a uv workspace with two packages:
