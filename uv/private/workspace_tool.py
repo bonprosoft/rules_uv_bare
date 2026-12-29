@@ -735,7 +735,7 @@ def _prime_uv_interpreter_cache(
     https://github.com/astral-sh/uv/blob/45bf2f9ea6131c90f85678e7b393f7be97e19239/crates/uv-python/src/virtualenv.rs#L217-L229
     """
 
-    subprocess.run(
+    subprocess.check_call(
         [
             uv_path,
             "pip",
@@ -745,7 +745,7 @@ def _prime_uv_interpreter_cache(
             "--cache-dir",
             platform_cache,
         ],
-        capture_output=True,
+        stdout=subprocess.DEVNULL,
     )
 
 
