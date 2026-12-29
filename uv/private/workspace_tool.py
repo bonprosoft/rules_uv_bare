@@ -639,6 +639,9 @@ def _configure_build_env(
     build_env = os.environ.copy()
     build_env.pop("VIRTUAL_ENV", None)
     build_env["UV_NO_MANAGED_PYTHON"] = "1"
+    # Build backends such as maturin may need a writable cache in the sandbox.
+    if sys.platform == "linux":
+        build_env.setdefault("XDG_CACHE_HOME", str(wdir / ".cache"))
 
     if not is_cross:
         return build_env
